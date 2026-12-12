@@ -1,0 +1,9 @@
+#!/system/bin/sh
+# audioinfo 调用的 dumpsys 包装。
+# ColorOS 17 的音轨表把 Usg 列印成字母（e=媒体、d=提示音…），而 App 里的解析
+# （AudioDump 的 TRACK 正则）要求 "SRate ST Usg CT" 是四个连续整数，于是找不到正在播放的音轨，
+# 「通知显示音频信息」就一直不出现。这里把 e/d 换成对应数字，其它列原样保留。
+# 由 post-fs-data.sh / customize.sh 复制到 /data/adb/dolbyds（audioinfo 里的路径已改到那里）。
+/system/bin/dumpsys "$@" | /system/bin/sed -E \
+  -e 's/(0x[0-9a-f]{3} +[0-9A-F]{8} +[0-9A-F]{8} +[0-9]+ +[0-9]+ +)e( +[0-9])/\1 1\2/' \
+  -e 's/(0x[0-9a-f]{3} +[0-9A-F]{8} +[0-9A-F]{8} +[0-9]+ +[0-9]+ +)d( +[0-9])/\1 5\2/'

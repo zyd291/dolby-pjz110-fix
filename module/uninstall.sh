@@ -4,6 +4,7 @@
 M=${0%/*}
 . "$M/common.sh"
 R="$M/.runtime"
+rm -f /data/adb/dolbyds
 CENTER=com.oplus.audio.effectcenter
 restore_center=0
 remove_app=0
