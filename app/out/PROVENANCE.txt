@@ -1,0 +1,3 @@
+来源：GitHub release v1.5.3 dolby_pjz110_fix-1.5.3.zip（Andrea-lyz/dolby-pjz110-fix）
+提取自：system/system_ext/priv-app/LunarisDolby.apk、包根 audioinfo / atmosprobe / quiet.dex
+说明：发布件哈希与仓库里 1.5.3 tag 的 app/out/sha256.txt 不同（发布前重编过），此处按实际发布件记录。
