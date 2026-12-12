@@ -50,6 +50,8 @@ fi
 # 手机 shell 只有 32 位整数，地址用 busybox 算；以 4 字节为单位
 spot() { "$BB" sh -c "echo \$(( (0x$start - 0x$text + 0x$1) / 4 ))"; }
 peek() { dd if="/proc/$pid/mem" bs=4 skip="$1" count=1 2>/dev/null | od -An -tx1 | tr -d ' \n'; }
+# maps 里段偏移是 8 位零填充，stock.conf 里没填充，统一去前导 0 再比
+norm() { s=$(printf '%s' "$1" | tr 'A-F' 'a-f'); s=${s#"${s%%[!0]*}"}; printf '%s' "${s:-0}"; }
 
 fix() { # 库 代码段在文件里的位置 应有的校验值 指令表
     lib=$1
@@ -65,7 +67,8 @@ fix() { # 库 代码段在文件里的位置 应有的校验值 指令表
             ''|*[!0-9]*) ;;
             *)
                 while read -r range perm off dev ino path; do
-                    [ "$perm $off $path" = "r-xp $text $lib" ] || continue
+                    [ "$perm" = "r-xp" ] && [ "$path" = "$lib" ] \
+                        && [ "$(norm "$off")" = "$(norm "$text")" ] || continue
                     start=${range%%-*}
                     break
                 done < "/proc/$pid/maps"
