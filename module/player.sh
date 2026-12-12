@@ -97,4 +97,4 @@ fix() { # 库 代码段在文件里的位置 应有的校验值 指令表
 [ "$ac3" = 0 ] || fix /system_ext/lib64/liboplusmediaplayerservice.so 0000e000 "$PLAYER_STOCK" "$M/player.tsv"
 [ "$spat" = 1 ] || exit 0
 name='空间音频：'
-fix /system/lib64/libmediaplayerservice.so 0007b000 "$NUPLAYER_STOCK" "$M/nuplayer.tsv"
+fix /system/lib64/libmediaplayerservice.so "$NUPLAYER_TEXT" "$NUPLAYER_STOCK" "$M/nuplayer.tsv"

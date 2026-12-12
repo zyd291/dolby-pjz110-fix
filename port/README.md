@@ -114,5 +114,7 @@ App 里的 `AudioDump` 用正则解析 `dumpsys media.audio_flinger` 的音轨�
 - 播放器库的两处补丁（`PLAYER_FIX`、`NUPLAYER_*`）不做自动重定位：地址依赖具体 ROM，
   `scan.py` 只做结构体检，确认位置上的原字节没问题后，靠 `build.py` 的常量打补丁。
 - 一加 15 的 `/system/lib64/libmediaplayerservice.so` 与原厂 PJZ110 不是同一份
-  （`d451f370…` vs `2a011098…`），空间音频补丁因"系统播放器和适配的版本不同"跳过；
-  要用需要针对这份库重新定位 2 处（注入区与调用点），`FIX_SPAT` 才有意义。
+  （`2a011098…` / 1,640,048 字节 vs `d451f370…` / 1,635,944 字节）。空间音频补丁已按这份库
+  单独适配：代码段起点 `0x7c000`、注入区 `0x17f750`、调用点 `0xd74b0`、
+  `property_get_int32` 的 PLT 桩 `0x17d830`（见 `patch/nuplayer_plk110.ld` 与
+  `build.py` 的 `NUPLAYER_CFG`）。PLT 桩要用 GOT 槽反解，**不要**用 `.rela.plt` 顺序猜。

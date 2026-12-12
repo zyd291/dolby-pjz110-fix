@@ -38,11 +38,26 @@ PLAYER_FIX = [  # 位置、原指令、跳到哪里：把“相等才跳”改�
     (0x1bdfc, 'e0040034', 0x1be98),  # 通知应用“不支持 AC3”前的判断
 ]
 NUPLAYER = stock_file('libmediaplayerservice.so')  # 手机原文件，只用来核对，不进包
-NUPLAYER_SHA = 'd451f3702175cbc4ca218b00e54042cedbacaf7860437900fbc2ca7659d3bcc0'
-NUPLAYER_CODE = os.path.join(HERE, 'patch', 'out', 'nuplayer.bin')   # 由 patch/build_hook.sh 编译
-NUPLAYER_CODE_SHA = '6e8221188b8ad4213540aa121120a9f838e6bf9c708d6333fffd22a6b17a5533'
-NUPLAYER_AT = 0x17e580     # 放在代码段末尾空白处（与 nuplayer.ld 一致）
-NUPLAYER_CALL = (0xd62d8, '68074939')   # ldrb w8, [x27, #0x241]：读“空间音频已打开”，改成调用上面那段
+# 空间音频补丁按机型一组：原文件 sha、代码段起点、注入位置、要改的那条指令、补丁代码
+NUPLAYER_CFG = {
+    'PJZ110': dict(
+        sha='d451f3702175cbc4ca218b00e54042cedbacaf7860437900fbc2ca7659d3bcc0',
+        text=0x7b000, at=0x17e580, call=(0xd62d8, '68074939'),
+        code='nuplayer.bin',
+        code_sha='6e8221188b8ad4213540aa121120a9f838e6bf9c708d6333fffd22a6b17a5533'),
+    'PLK110': dict(
+        sha='2a011098a45b08ef2a9781275e736b436b6535d2d125fc7c64db5da7ee5a0b98',
+        text=0x7c000, at=0x17f750, call=(0xd74b0, '68074939'),
+        code='nuplayer_plk110.bin',
+        code_sha='8ee98fc9eda9c4f1e96e89e31a7f2e99a4dedb0ee59da251a8499656e63caf0e'),
+}
+NUP = NUPLAYER_CFG[DEVICE]
+NUPLAYER_SHA = NUP['sha']
+NUPLAYER_TEXT = NUP['text']
+NUPLAYER_CODE = os.path.join(HERE, 'patch', 'out', NUP['code'])   # 由 patch/build_hook.sh 编译
+NUPLAYER_CODE_SHA = NUP['code_sha']
+NUPLAYER_AT = NUP['at']    # 代码段末尾空白处（与 patch/nuplayer*.ld 一致）
+NUPLAYER_CALL = NUP['call']   # ldrb w8, [x27, #0x241]：读“空间音频已打开”，改成调用上面那段
 HOOK = os.path.join(HERE, 'patch', 'out', 'hook.bin')  # 这两个由 patch/build_hook.sh 编译
 HOOK_DMS = os.path.join(HERE, 'patch', 'out', 'hook_dms.bin')
 AC4DEC = 'system/system_ext/lib64/dolbyaidl/libcodec2_soft_ac4dec_dolby.so'
@@ -208,7 +223,7 @@ def nuplayer_rows():
     assert sha(code) == NUPLAYER_CODE_SHA and len(code) % 4 == 0, '补丁代码和审过的版本不同'
     rx = [p for p in patch_libs.phdrs(lib) if p['type'] == 1 and p['flags'] & 1][0]
     nxt = min(p['va'] for p in patch_libs.phdrs(lib) if p['type'] == 1 and p['va'] > rx['va'])
-    assert rx['off'] == rx['va'] == 0x7b000 and rx['va'] + rx['fsz'] <= NUPLAYER_AT and NUPLAYER_AT + len(code) <= nxt
+    assert rx['off'] == rx['va'] == NUPLAYER_TEXT and rx['va'] + rx['fsz'] <= NUPLAYER_AT and NUPLAYER_AT + len(code) <= nxt
     rows = [(NUPLAYER_AT + i, bytes(4), code[i:i + 4]) for i in range(0, len(code), 4)]
     at, old = NUPLAYER_CALL      # 最后才改调用的地方，没写完也不会用到
     call = (0x94000000 | (NUPLAYER_AT - at) // 4).to_bytes(4, 'little')
@@ -380,7 +395,7 @@ def main():
     assert sha(out[EFFECTS]) not in EFFECTS_OLD
     out['stock.conf'] += f'EFFECTS_OLD="{" ".join(EFFECTS_OLD)}"\n'.encode()
     out['stock.conf'] += f'PLAYER_STOCK={PLAYER_SHA}\n'.encode()
-    out['stock.conf'] += f'NUPLAYER_STOCK={NUPLAYER_SHA}\n'.encode()
+    out['stock.conf'] += f'NUPLAYER_STOCK={NUPLAYER_SHA}\nNUPLAYER_TEXT={NUPLAYER_TEXT:x}\n'.encode()
     out['player.tsv'] = player_rows()
     out['nuplayer.tsv'] = nuplayer_rows()
     out['device.env'] = f'MODEL={DEVICE}\nSDK=37\n'.encode()
