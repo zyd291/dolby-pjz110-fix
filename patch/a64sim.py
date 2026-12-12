@@ -276,6 +276,21 @@ class Cpu:
                     hw = (v >> sh) & 0xffff
                     r |= (((hw & 0xff) << 8) | (hw >> 8)) << sh
                 s.p(a[0], r & mask)
+            elif op in ('ubfiz', 'ubfx', 'sbfiz', 'sbfx'):   # ubfm/sbfm 的别名，objdump 会直接这么写
+                x, p1, p2 = s.g(a[1]), imm(a[2]), imm(a[3])
+
+                def sext(v, bits):
+                    v &= (1 << bits) - 1
+                    return v - (1 << bits) if v >> (bits - 1) else v
+                if op == 'ubfiz':
+                    v = (x & ((1 << p2) - 1)) << p1
+                elif op == 'ubfx':
+                    v = (x >> p1) & ((1 << p2) - 1)
+                elif op == 'sbfiz':
+                    v = sext(x & ((1 << p2) - 1), p2) << p1
+                else:
+                    v = sext((x >> p1) & ((1 << p2) - 1), p2)
+                s.p(a[0], v & mask)
             elif op == 'ubfm':
                 x, r_, s_ = s.g(a[1]), imm(a[2]), imm(a[3])
                 if s_ >= r_:

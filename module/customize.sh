@@ -6,8 +6,11 @@ M="$MODPATH"
 [ "$KSU" = true ] || abort '只支持 KernelSU'
 /data/adb/ksud initrc --help >/dev/null 2>&1 || abort '这个 KernelSU 不支持 initrc'
 [ -x "$BB" ] || abort '缺少 KernelSU busybox'
-[ "$(getprop ro.product.model)" = PJZ110 ] || abort '只支持一加 13（PJZ110）'
-[ "$(getprop ro.build.version.sdk)" = 37 ] || abort '只支持 Android 17'
+WANT_MODEL=$(sed -n 's/^MODEL=//p' "$M/device.env" 2>/dev/null)
+WANT_SDK=$(sed -n 's/^SDK=//p' "$M/device.env" 2>/dev/null)
+[ -n "$WANT_MODEL" ] || abort '安装包里缺少 device.env（构建时没写机型）'
+[ "$(getprop ro.product.model)" = "$WANT_MODEL" ] || abort "只支持 $WANT_MODEL（本机是 $(getprop ro.product.model)）"
+[ "$(getprop ro.build.version.sdk)" = "${WANT_SDK:-37}" ] || abort "只支持 Android ${WANT_SDK:-37}" 
 [ ! -d "/data/adb/modules/$OLD_ID" ] || abort '请先卸载原来的杜比模块并重启'
 [ ! -d "/data/adb/modules/$TEST_ID" ] || abort '请先卸载之前的测试版（dolby_pjz110_nm）并重启'
 problem=$(nomount_problem)
@@ -80,7 +83,7 @@ touch "$MODPATH/skip_mount"
 [ ! -d "/data/adb/modules/$ID/.runtime" ] || cp -a "/data/adb/modules/$ID/.runtime" "$MODPATH/"
 rm -f "$MODPATH/.runtime/player.off"
 
-ui_print '- 已适配 PJZ110 当前系统和 NoMount'
+ui_print "- 已适配 $WANT_MODEL 当前系统和 NoMount"
 ui_print '- 开机失败一次，下次会自动停用'
 ui_print '- 系统更新后会自动停用，重新安装即可'
 ui_print '- 重启后约 2 分钟，可点“操作”查看状态'

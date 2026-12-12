@@ -8,22 +8,36 @@ SRC = os.path.join(HERE, '一加13官方c17103杜比全景+解码器_KSU_1.zip')
 SRC_SHA = '6a3af66bb7e6a013d1feb50f9495186587e403e641ee98c4b7daa06c6b6eb86d'
 MOD = os.path.join(HERE, 'module')
 DIST = os.path.join(HERE, 'dist')
-STOCK = {  # 2026-12-02 从 PJZ110_17.0.1.202(CN01) 读到的原文件校验值
-    '/system_ext/etc/vintf/manifest.xml': '9e43a7c680edb0fb0da3fbe18ae72ccc77ecf7b189e319bb777fe339ba40d9ee',
-    '/vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml': '287c7bb198db160e2f2f43f2ad8e252e45994232b9e49defeb7f435de00592e0',
-    '/odm/etc/audio_effects_config.xml': 'f80ad6eff3f9ea5de7e7500ba8159df2d02052b37d031d8f35e1475603664eea',
+DEVICE = os.environ.get('DEVICE', 'PJZ110')   # PJZ110=一加 13，PLK110=一加 15
+STOCKDIR = os.path.join(HERE, 'stock', DEVICE.lower())   # 本机原文件（播放器库 + 三份配置）
+STOCK_TABLE = {  # 各机型原文件校验值；换机型时把本机 getprop 机型加进来并填对新值
+    'PJZ110': {  # 2026-12-02 从 PJZ110_17.0.1.202(CN01) 读到
+        '/system_ext/etc/vintf/manifest.xml': '9e43a7c680edb0fb0da3fbe18ae72ccc77ecf7b189e319bb777fe339ba40d9ee',
+        '/vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml': '287c7bb198db160e2f2f43f2ad8e252e45994232b9e49defeb7f435de00592e0',
+        '/odm/etc/audio_effects_config.xml': 'f80ad6eff3f9ea5de7e7500ba8159df2d02052b37d031d8f35e1475603664eea',
+    },
+    'PLK110': {  # 2026-12-06 从 PLK110（一加 15，Android 17，2026-11-01 补丁）原厂状态读到
+        '/system_ext/etc/vintf/manifest.xml': '9e43a7c680edb0fb0da3fbe18ae72ccc77ecf7b189e319bb777fe339ba40d9ee',
+        '/vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml': '61d138658fc2deed1ae0913b20ddb94414a60101ce0bbbbd2e63ab994fe9983a',
+        '/odm/etc/audio_effects_config.xml': '52118a780a5cec614e1d806d6305d7fbceb6d45d723b14971437ad755251c290',
+    },
 }
+STOCK = STOCK_TABLE[DEVICE]
 VINTF = [
     ('vintf/system_ext.xml', 'early/vintf/system_ext/etc/vintf/manifest.xml', '/system_ext/etc/vintf/manifest.xml', 'u:object_r:system_file:s0'),
     ('vintf/clearkey.xml', 'early/vintf/vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml', '/vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml', 'u:object_r:vendor_configs_file:s0'),
 ]
-PLAYER = os.path.join(HERE, 'stock', 'liboplusmediaplayerservice.so')  # 手机原文件，只用来核对，不进包
+def stock_file(name):
+    """本机原文件：优先 stock/<机型>/，其次 stock/；只用来核对，不进包"""
+    p = os.path.join(STOCKDIR, name)
+    return p if os.path.exists(p) else os.path.join(HERE, 'stock', name)
+PLAYER = stock_file('liboplusmediaplayerservice.so')  # 手机原文件，只用来核对，不进包
 PLAYER_SHA = 'a5ecaec1d3215f08ed62989806ba81c3562b504f6b359fb8d82ee31a0f67ac1c'
 PLAYER_FIX = [  # 位置、原指令、跳到哪里：把“相等才跳”改成“一定跳”
     (0x1b454, '00030034', 0x1b4b4),  # 创建解码器前的判断
     (0x1bdfc, 'e0040034', 0x1be98),  # 通知应用“不支持 AC3”前的判断
 ]
-NUPLAYER = os.path.join(HERE, 'stock', 'libmediaplayerservice.so')  # 手机原文件，只用来核对，不进包
+NUPLAYER = stock_file('libmediaplayerservice.so')  # 手机原文件，只用来核对，不进包
 NUPLAYER_SHA = 'd451f3702175cbc4ca218b00e54042cedbacaf7860437900fbc2ca7659d3bcc0'
 NUPLAYER_CODE = os.path.join(HERE, 'patch', 'out', 'nuplayer.bin')   # 由 patch/build_hook.sh 编译
 NUPLAYER_CODE_SHA = '6e8221188b8ad4213540aa121120a9f838e6bf9c708d6333fffd22a6b17a5533'
@@ -117,6 +131,8 @@ GAMEDAP_IN = {  # 文件名：(校验值, 包内位置或 None, 标签)
     # 只在档位 3 由 atmosgame.sh 挂上，所以放在 atmosgame/ 里
     'libgameextimpl.so': ('31a368f979d6b36df3241ada2acb27f74bf3a8926910250a948eb34db175754c', 'atmosgame/libgameextimpl.so', None),
 }
+# 三个原厂库缺任意一个就跳过游戏杜比（移植到没有这些文件的机型时用）
+HAVE_GAMEDAP = all(os.path.exists(os.path.join(GAMEDAP, f)) for f in GAMEDAP_IN)
 # 游戏音效的 AIDL 外壳：拿原压缩包里杜比音效的外壳（libswdapaidl.so，没打过补丁的）改出一份
 GDP_AIDL = 'system/vendor/lib64/soundfx/libswgdpaidl.so'
 EFFECTS = 'system/odm/etc/audio_effects_config.xml'
@@ -269,7 +285,26 @@ def patched(name, lib):
     assert sha(new) == PATCHED[name] and len(new) == len(lib), (name, sha(new))
     return new
 
+# 换机型时，模块要挂载的这三份配置放在 overlay/<机型>/，由 port/make_overlay.py 从本机原厂文件生成
+_OVERRIDE_NAMES = {
+    'early/vintf/system_ext/etc/vintf/manifest.xml': 'manifest.xml',
+    'early/vintf/vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml': 'clearkey.xml',
+    'system/odm/etc/audio_effects_config.xml': 'audio_effects_config.xml',
+}
+OVERRIDE_DIR = os.path.join(HERE, 'overlay', DEVICE.lower())
+OVERRIDE = {k: os.path.join(OVERRIDE_DIR, v) for k, v in _OVERRIDE_NAMES.items()
+            if os.path.exists(os.path.join(OVERRIDE_DIR, v))}
+
+def read_src(z, name):
+    if name in OVERRIDE:
+        return open(OVERRIDE[name], 'rb').read()
+    return z.read(name)
+
 def main():
+    if DEVICE != 'PJZ110':
+        miss = [v for v in ('clearkey.xml', 'audio_effects_config.xml')
+                if not os.path.exists(os.path.join(OVERRIDE_DIR, v))]
+        assert not miss, '缺少 overlay/%s: %s，先跑 python3 port/make_overlay.py --device %s' % (DEVICE.lower(), ', '.join(miss), DEVICE)
     raw = open(SRC, 'rb').read()
     assert sha(raw) == SRC_SHA, '原压缩包已变化'
     z = zipfile.ZipFile(SRC)
@@ -282,6 +317,8 @@ def main():
             out[os.path.relpath(p, MOD).replace(os.sep, '/')] = b
     for f in ('install-app.sh', 'sepolicy.rule'):
         out[f] = z.read(f)
+    if not HAVE_GAMEDAP and 'config.conf' in out:  # 没有游戏杜比库的机型，默认关掉游戏全景声自检
+        out['config.conf'] = out['config.conf'].replace(b'ATMOS_GAME=3', b'ATMOS_GAME=0')
     want = dict(reversed(l.split()) for l in open(os.path.join(APP, 'sha256.txt')))
     app = {f: open(os.path.join(APP, f), 'rb').read() for f in ('LunarisDolby.apk',) + HELPER}
     assert all(sha(b) == want[f] for f, b in app.items()), 'app/out 和 build_app.py 生成的不同'
@@ -296,11 +333,11 @@ def main():
     done = set()
     for l in z.read('mounts.tsv').decode().splitlines():
         s, target, h = l.split('\t')
-        b = z.read(s)
-        assert sha(b) == h, s
+        b = read_src(z, s)
+        assert s in OVERRIDE or sha(b) == h, s
         if s.startswith(DROP): continue
         if s == CODECS: b = slim_codecs(b.decode()).encode()
-        if s == EFFECTS: b = gamedap_effects(b.decode()).encode(); done.add(s)
+        if s == EFFECTS: b = (gamedap_effects(b.decode()) if HAVE_GAMEDAP else b.decode()).encode(); done.add(s)
         if s in PATCHED: b = patched(s, b); done.add(s)
         if s in TEXT_FIX: b = fix_text(s, b); done.add(s)
         mode, label = labels[s]
@@ -313,23 +350,24 @@ def main():
         out[s] = b
         rows.append((s, target, len(b), mode, label))
     assert done == set(PATCHED) | set(TEXT_FIX) | {APK_OLD, EFFECTS}, done
-    for f, (h, s, label) in GAMEDAP_IN.items():   # 游戏杜比
-        b = open(os.path.join(GAMEDAP, f), 'rb').read()
-        assert sha(b) == h, f
-        assert s not in out, s
-        out[s] = b
-        if label: rows.append((s, '/' + s[len('system/'):], len(b), '0644', label))
-    b = gamedap_aidl(z.read(patch_libs.AIDL))
-    assert GDP_AIDL not in out
-    out[GDP_AIDL] = b
-    rows.append((GDP_AIDL, '/' + GDP_AIDL[len('system/'):], len(b), '0644', 'u:object_r:vendor_file:s0'))
+    if HAVE_GAMEDAP:
+        for f, (h, s, label) in GAMEDAP_IN.items():   # 游戏杜比
+            b = open(os.path.join(GAMEDAP, f), 'rb').read()
+            assert sha(b) == h, f
+            assert s not in out, s
+            out[s] = b
+            if label: rows.append((s, '/' + s[len('system/'):], len(b), '0644', label))
+        b = gamedap_aidl(z.read(patch_libs.AIDL))
+        assert GDP_AIDL not in out
+        out[GDP_AIDL] = b
+        rows.append((GDP_AIDL, '/' + GDP_AIDL[len('system/'):], len(b), '0644', 'u:object_r:vendor_file:s0'))
     assert sha(z.read(VENDOR_DAX)) == sha(out[ODM_DAX]), '两份杜比配置不同，不能只留 odm 那份'
     assert not any(t.startswith(('/system_ext/lib64/dolbyaidl', '/vendor/etc/dolby', '/system_ext/priv-app/LunarisDolby/')) for _, t, *_ in rows)
     out['files.tsv'] = ''.join(f'{s}\t{t}\t{n}\t{l}\n' for s, t, n, m, l in rows).encode()
     out['labels.tsv'] = ''.join(f'{s}\t{m}\t{l}\n' for s, t, n, m, l in rows).encode()
     v = ''
     for name, src, target, label in VINTF:
-        b = z.read(src); out['early/' + name] = b
+        b = read_src(z, src); out['early/' + name] = b
         v += f'{name}\t{target}\t{STOCK[target]}\t{sha(b)}\t{label}\n'
     out['early/vintf.tsv'] = v.encode()
     out['stock.conf'] = f"EFFECTS_STOCK={STOCK['/odm/etc/audio_effects_config.xml']}\nEFFECTS_OURS={sha(out['system/odm/etc/audio_effects_config.xml'])}\n".encode()
@@ -339,6 +377,14 @@ def main():
     out['stock.conf'] += f'NUPLAYER_STOCK={NUPLAYER_SHA}\n'.encode()
     out['player.tsv'] = player_rows()
     out['nuplayer.tsv'] = nuplayer_rows()
+    out['device.env'] = f'MODEL={DEVICE}\nSDK=37\n'.encode()
+    dn = {'PJZ110': '一加 13', 'PLK110': '一加 15'}.get(DEVICE, DEVICE)
+    out['module.prop'] = out['module.prop'].replace(
+        '（PJZ110 / NoMount 版）'.encode(), f'（{DEVICE} / NoMount 版）'.encode())
+    out['module.prop'] = out['module.prop'].replace(
+        '只用于一加 13（PJZ110）'.encode(), f'只用于{dn}（{DEVICE}）'.encode())
+    out['module.prop'] = out['module.prop'].replace(
+        b'version=1.1.0\nversionCode=122', b'version=1.1.1\nversionCode=123')
     prop = dict(l.split('=', 1) for l in out['module.prop'].decode().splitlines())
     os.makedirs(DIST, exist_ok=True)
     dst = os.path.join(DIST, f"{prop['id']}-{prop['version']}.zip")
