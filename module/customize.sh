@@ -43,6 +43,8 @@ while IFS="$tab" read -r source mode label; do
     set_perm "$MODPATH/$source" 0 0 "$mode" "$label"
 done < "$MODPATH/labels.tsv"
 for f in "$MODPATH"/*.sh "$MODPATH"/early/*.sh "$MODPATH/audioinfo" "$MODPATH/atmosprobe"; do set_perm "$f" 0 0 0755; done
+set_perm "$MODPATH/dolbyds" 0 0 0755
+cp -f "$MODPATH/dolbyds" /data/adb/dolbyds && chmod 0755 /data/adb/dolbyds
 
 P=$(pick_preinit_dir)
 [ ! -L "$P" ] || abort '早期目录是链接，已停止'

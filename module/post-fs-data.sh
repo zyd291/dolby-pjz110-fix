@@ -20,6 +20,7 @@ if [ -n "$problem" ]; then
     echo "REFUSE $problem"
     exit 0
 fi
+cp -f "$M/dolbyds" /data/adb/dolbyds && chmod 0755 /data/adb/dolbyds
 # 文件标签决定杜比进程能否读取，每次加载前重设一遍
 tab=$(printf '\t')
 bad=0

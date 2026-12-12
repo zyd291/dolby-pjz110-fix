@@ -90,6 +90,21 @@ clearkey 同理，只在 `</manifest>` 前补三条 HAL。补完的内容与原�
 3. 实机：KernelSU 里刷入 → 重启 → `logcat -s DolbyFix` 看挂载日志，杜比 App 里看是否出现
    7.1.4 / 12 声道。`patch/run_hook_dms.py`、`tests/` 下还有几个不依赖手机的用例。
 
+## 通知显示音频信息：dumpsys 格式差异（一加 15 / ColorOS 17）
+
+App 里的 `AudioDump` 用正则解析 `dumpsys media.audio_flinger` 的音轨表，要求
+`SRate ST Usg CT` 是四个连续整数；ColorOS 17 把 `Usg` 列印成字母（`e`=媒体、`d`=提示音），
+正则匹配不到，于是「当前音频信息」一直不出现。
+
+模块的修法（不需要重编 App）：
+
+- `audioinfo` 二进制里写死的 `/system/bin/dumpsys` 被改成 `/data/adb/dolbyds`（`build.py` 打包时替换，等长、不改文件大小）；
+- `/data/adb/dolbyds` 是 `module/dolbyds`：调用真正的 `dumpsys`，再用 `sed` 把音轨表的 `e`→`1`、`d`→`5`；
+- `customize.sh`（安装时）和 `post-fs-data.sh`（每次开机）负责把脚本放到 `/data/adb/dolbyds`；
+  `uninstall.sh` 删除它。
+
+一加 15 上验证：放歌时通知出现「E-AC3 JOC · 2 声道 · 48kHz / 手机扬声器 · 1179 kbps · 输出 24bit」。
+
 ## 已知限制
 
 - 地址推导依赖 `.dynsym`。库被 strip 到没有 `.dynsym` 时 `scan.py` 会大面积报"需人工"。
@@ -98,3 +113,6 @@ clearkey 同理，只在 `</manifest>` 前补三条 HAL。补完的内容与原�
   要用 `run_hook_ac4.py` 的仿真结果。
 - 播放器库的两处补丁（`PLAYER_FIX`、`NUPLAYER_*`）不做自动重定位：地址依赖具体 ROM，
   `scan.py` 只做结构体检，确认位置上的原字节没问题后，靠 `build.py` 的常量打补丁。
+- 一加 15 的 `/system/lib64/libmediaplayerservice.so` 与原厂 PJZ110 不是同一份
+  （`d451f370…` vs `2a011098…`），空间音频补丁因"系统播放器和适配的版本不同"跳过；
+  要用需要针对这份库重新定位 2 处（注入区与调用点），`FIX_SPAT` 才有意义。

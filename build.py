@@ -323,6 +323,12 @@ def main():
     app = {f: open(os.path.join(APP, f), 'rb').read() for f in ('LunarisDolby.apk',) + HELPER}
     assert all(sha(b) == want[f] for f, b in app.items()), 'app/out 和 build_app.py 生成的不同'
     for f in HELPER: out[f] = app[f]
+    # 通知显示音频信息：ColorOS 17 的 dumpsys 音轨表把 Usg 列印成字母，App 的解析匹配不到，
+    # 所以把 audioinfo 里的 dumpsys 路径改到 /data/adb/dolbyds（只做字母->数字的转换，见 module/dolbyds）。
+    DUMP_OLD, DUMP_NEW = b'/system/bin/dumpsys\x00', b'/data/adb/dolbyds'
+    assert out['audioinfo'].count(DUMP_OLD) == 1, 'audioinfo 里的 dumpsys 路径不止一处'
+    out['audioinfo'] = out['audioinfo'].replace(DUMP_OLD, DUMP_NEW + b'\x00' * (len(DUMP_OLD) - len(DUMP_NEW)))
+    assert len(out['audioinfo']) == len(app['audioinfo'])
     old, new = b'/system/system_ext/priv-app/LunarisDolby/LunarisDolby.apk', b'/system/system_ext/priv-app/LunarisDolby.apk'
     assert out['install-app.sh'].count(old) == 1
     out['install-app.sh'] = out['install-app.sh'].replace(old, new)
@@ -383,8 +389,6 @@ def main():
         '（PJZ110 / NoMount 版）'.encode(), f'（{DEVICE} / NoMount 版）'.encode())
     out['module.prop'] = out['module.prop'].replace(
         '只用于一加 13（PJZ110）'.encode(), f'只用于{dn}（{DEVICE}）'.encode())
-    out['module.prop'] = out['module.prop'].replace(
-        b'version=1.1.0\nversionCode=122', b'version=1.1.1\nversionCode=123')
     prop = dict(l.split('=', 1) for l in out['module.prop'].decode().splitlines())
     os.makedirs(DIST, exist_ok=True)
     dst = os.path.join(DIST, f"{prop['id']}-{prop['version']}.zip")
