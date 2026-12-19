@@ -27,10 +27,19 @@ VINTF = [
     ('vintf/system_ext.xml', 'early/vintf/system_ext/etc/vintf/manifest.xml', '/system_ext/etc/vintf/manifest.xml', 'u:object_r:system_file:s0'),
     ('vintf/clearkey.xml', 'early/vintf/vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml', '/vendor/etc/vintf/manifest/android.hardware.drm-service.clearkey.xml', 'u:object_r:vendor_configs_file:s0'),
 ]
-def stock_file(name):
-    """本机原文件：优先 stock/<机型>/，其次 stock/；只用来核对，不进包"""
-    p = os.path.join(STOCKDIR, name)
-    return p if os.path.exists(p) else os.path.join(HERE, 'stock', name)
+def stock_file(name, want=None):
+    """本机原文件：优先 stock/<机型>/，其次 stock/，再次 stock/<其他机型>/；只用来核对，不进包。
+    给定 want 时只接受哈希匹配的那份（同一个文件名在不同机型目录里可能内容不同）。"""
+    root = os.path.join(HERE, 'stock')
+    cands = [os.path.join(STOCKDIR, name), os.path.join(root, name)]
+    for d in sorted(os.listdir(root)):
+        cands.append(os.path.join(root, d, name))
+    for p in cands:
+        if not os.path.exists(p):
+            continue
+        if want is None or sha(open(p, 'rb').read()) == want:
+            return p
+    return cands[0]
 PLAYER = stock_file('liboplusmediaplayerservice.so')  # 手机原文件，只用来核对，不进包
 PLAYER_SHA = 'a5ecaec1d3215f08ed62989806ba81c3562b504f6b359fb8d82ee31a0f67ac1c'
 PLAYER_FIX = [  # 位置、原指令、跳到哪里：把“相等才跳”改成“一定跳”
@@ -240,8 +249,9 @@ def plt_of(lib, name):
     return hits[0]
 
 def nuplayer_rows(ver, f, want, text, put_at, call_at):
-    lib = open(stock_file(f), 'rb').read()
-    assert sha(lib) == want, f'系统播放器原文件不对（{ver}）'
+    p = stock_file(f, want)
+    assert os.path.exists(p) and sha(open(p, 'rb').read()) == want, f'系统播放器原文件不对（{ver}）'
+    lib = open(p, 'rb').read()
     code = open(NUPLAYER_CODE, 'rb').read()
     assert sha(code) == NUPLAYER_CODE_SHA and len(code) % 4 == 0, '补丁代码和审过的版本不同'
     rx = [p for p in patch_libs.phdrs(lib) if p['type'] == 1 and p['flags'] & 1][0]
